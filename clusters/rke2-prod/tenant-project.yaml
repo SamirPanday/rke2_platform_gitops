@@ -8,7 +8,7 @@
 # spec:
 #   description: Tenant namespaces and monitoring resources
 #   sourceRepos:
-#     - https://github.com/SamirPanday/monitoring_argocd
+#     - https://github.com/SamirPanday/rke2_platform_gitops
 #   destinations:
 #     - namespace: "*"
 #       server: https://kubernetes.default.svc

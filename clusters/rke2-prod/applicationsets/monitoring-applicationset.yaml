@@ -39,7 +39,7 @@ spec:
           helm:
             valueFiles:
               - $values/{{path}}/values.yaml
-        - repoURL: https://github.com/SamirPanday/monitoring_argocd
+        - repoURL: https://github.com/SamirPanday/rke2_platform_gitops
           targetRevision: main
           ref: values
       destination:
