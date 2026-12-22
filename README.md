@@ -1,6 +1,7 @@
-# Monitoring GitOps Repository
+# Platform GitOps Repository
 
-This repository is the desired state for the shared monitoring platform and its tenants.
+This repository is the desired state for shared cluster platform services and their
+tenants. Monitoring is currently the configured platform service.
 
 ## Repository model
 
@@ -51,18 +52,22 @@ monitoring-argocd/
 
 ### `apps/`
 
-`apps/platform/` contains values for shared applications installed once per cluster:
+`apps/platform/` organizes values for shared applications by purpose. The monitoring
+configuration currently lives under:
 
 ```text
 apps/platform/
-├── kube-prometheus-stack/values.yaml
-├── loki/values.yaml
-└── alloy/values.yaml
+└── monitoring/
+    ├── kube-prometheus-stack/values.yaml
+    ├── loki/values.yaml
+    └── alloy/values.yaml
 ```
 
 These are not the charts themselves. The platform `ApplicationSet` installs the
 upstream charts and passes these files as their values. For example, the Loki
-Application uses the upstream Loki chart and `apps/platform/loki/values.yaml`.
+Application uses the upstream Loki chart and
+`apps/platform/monitoring/loki/values.yaml`. Other platform purposes can be added
+under their own directories without mixing their configuration with monitoring.
 
 ### `charts/tenant/`
 
@@ -237,7 +242,7 @@ alloy
 ```
 
 For each item it creates one Application, installs the upstream chart, and passes
-the matching file under `apps/platform/` as values.
+the matching file under `apps/platform/monitoring/` as values.
 
 The tenant ApplicationSet scans `tenants/*`. If it finds `tenants/samir/`, it
 generates an Application named `tenant-samir`. That generated Application runs:
@@ -464,7 +469,7 @@ sources:
     targetRevision: 7.5.0
     helm:
       valueFiles:
-        - $values/apps/platform/loki/values.yaml
+        - $values/apps/platform/monitoring/loki/values.yaml
   - repoURL: https://github.com/example/monitoring-argocd.git
     targetRevision: main
     ref: values
@@ -474,20 +479,20 @@ The second source is not another chart. It is the Git repository containing the
 values file. `ref: values` names that source `values`, so:
 
 ```text
-$values/apps/platform/loki/values.yaml
+$values/apps/platform/monitoring/loki/values.yaml
 ```
 
 means:
 
 ```text
-From the source named "values", read apps/platform/loki/values.yaml.
+From the source named "values", read apps/platform/monitoring/loki/values.yaml.
 ```
 
 The complete platform flow is:
 
 ```text
 upstream Loki chart
-  + apps/platform/loki/values.yaml
+  + apps/platform/monitoring/loki/values.yaml
   → rendered Loki Kubernetes resources
 ```
 
@@ -601,7 +606,8 @@ socket() [::]:8080 failed (97: Address family not supported by protocol)
 ```
 
 `[::]:8080` is the IPv6 wildcard listener. If IPv6 is disabled on the nodes,
-disable the gateway's IPv6 listener in `apps/platform/loki/values.yaml`:
+disable the gateway's IPv6 listener in
+`apps/platform/monitoring/loki/values.yaml`:
 
 ```yaml
 gateway:
@@ -616,6 +622,6 @@ changing Loki values:
 ```sh
 helm template loki \
   https://github.com/grafana/helm-charts/releases/download/helm-loki-7.5.0/loki-7.5.0.tgz \
-  --values apps/platform/loki/values.yaml \
+  --values apps/platform/monitoring/loki/values.yaml \
   --namespace monitoring
 ```

@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
-  name: monitoring-platform
+  name: object-storage
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "0"
@@ -9,24 +9,12 @@ spec:
   generators:
     - list:
         elements:
-          - name: kube-prometheus-stack
-            namespace: monitoring
-            path: apps/platform/kube-prometheus-stack
-            chartRepo: https://prometheus-community.github.io/helm-charts
-            chart: kube-prometheus-stack
-            chartVersion: 92.18.0
-          - name: loki
-            namespace: monitoring
-            path: apps/platform/loki
-            chartRepo: https://grafana.github.io/helm-charts
-            chart: loki
-            chartVersion: 7.5.0
-          - name: alloy
-            namespace: monitoring
-            path: apps/platform/alloy
-            chartRepo: https://grafana.github.io/helm-charts
-            chart: alloy
-            chartVersion: 1.15.0
+          - name: seaweedfs
+            namespace: seaweedfs
+            path: apps/platform/object-storage/seaweedfs
+            chartRepo: https://seaweedfs.github.io/seaweedfs/helm
+            chart: seaweedfs
+            chartVersion: "4.59.0"
   template:
     metadata:
       name: '{{name}}'

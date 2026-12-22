@@ -1,0 +1,54 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: monitoring-platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  generators:
+    - list:
+        elements:
+          - name: kube-prometheus-stack
+            namespace: monitoring
+            path: apps/platform/monitoring/kube-prometheus-stack
+            chartRepo: https://prometheus-community.github.io/helm-charts
+            chart: kube-prometheus-stack
+            chartVersion: 92.18.0
+          - name: loki
+            namespace: monitoring
+            path: apps/platform/monitoring/loki
+            chartRepo: https://grafana.github.io/helm-charts
+            chart: loki
+            chartVersion: 7.5.0
+          - name: alloy
+            namespace: monitoring
+            path: apps/platform/monitoring/alloy
+            chartRepo: https://grafana.github.io/helm-charts
+            chart: alloy
+            chartVersion: 1.15.0
+  template:
+    metadata:
+      name: '{{name}}'
+    spec:
+      project: monitoring-platform
+      sources:
+        - repoURL: '{{chartRepo}}'
+          chart: '{{chart}}'
+          targetRevision: '{{chartVersion}}'
+          helm:
+            valueFiles:
+              - $values/{{path}}/values.yaml
+        - repoURL: https://github.com/SamirPanday/monitoring_argocd
+          targetRevision: main
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{namespace}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true

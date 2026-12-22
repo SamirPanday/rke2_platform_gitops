@@ -1,0 +1,91 @@
+global:
+  seaweedfs:
+    enableReplication: false
+    replicationPlacement: "000"
+
+master:
+  replicas: 3
+  volumeSizeLimitMB: 200   # default 1000 gives too few volume slots on small disks (section 3)
+  data: {type: persistentVolumeClaim, storageClass: longhorn, size: 1Gi}
+  logs: {type: emptyDir}
+  podSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    privileged: false
+    allowPrivilegeEscalation: false
+    capabilities: {drop: ["ALL"]}
+    seccompProfile: {type: RuntimeDefault}
+
+volume:
+  replicas: 3
+  dataDirs:
+    - {name: data, type: persistentVolumeClaim, storageClass: longhorn, size: 5Gi, maxVolumes: 0}
+  podSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    privileged: false
+    allowPrivilegeEscalation: false
+    capabilities: {drop: ["ALL"]}
+    seccompProfile: {type: RuntimeDefault}
+
+filer:
+  replicas: 1
+  data: {type: persistentVolumeClaim, storageClass: longhorn, size: 5Gi}
+  logs: {type: emptyDir}
+  podSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    privileged: false
+    allowPrivilegeEscalation: false
+    capabilities: {drop: ["ALL"]}
+    seccompProfile: {type: RuntimeDefault}
+
+s3:
+  enabled: true
+  replicas: 2
+  enableAuth: true
+  logs: {type: emptyDir}
+  credentials:
+    admin:
+      existingSecret: seaweedfs-s3-admin
+      accessKeyKey: admin_access_key_id
+      secretKeyKey: admin_secret_access_key
+  podSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    enabled: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    privileged: false
+    allowPrivilegeEscalation: false
+    capabilities: {drop: ["ALL"]}
+    seccompProfile: {type: RuntimeDefault}
