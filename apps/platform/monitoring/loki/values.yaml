@@ -1,5 +1,8 @@
 deploymentMode: SingleBinary
 
+global:
+  dnsService: rke2-coredns-rke2-coredns
+
 loki:
   podSecurityContext:
     runAsUser: 2000
