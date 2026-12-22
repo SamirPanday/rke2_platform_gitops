@@ -1,35 +1,71 @@
 # Platform GitOps Repository
 
 This repository is the desired state for shared cluster platform services and their
-tenants. Monitoring is currently the configured platform service.
+tenants. Monitoring and SeaweedFS object storage are currently configured platform services.
 
 ## Repository model
 
 ```text
 clusters/rke2-prod/root-application.yaml
-  -> clusters/rke2-prod/applicationsets/platform-applicationset.yaml
-  -> clusters/rke2-prod/applicationsets/tenant-applicationset.yaml
+  -> clusters/rke2-prod/applicationsets/monitoring-applicationset.yaml
+  -> clusters/rke2-prod/applicationsets/object-storage-applicationset.yaml
 ```
 
-Platform applications are installed once per cluster. Tenant directories are inputs to
-the tenant `ApplicationSet`; do not create tenant Applications manually in the Argo CD UI.
+Platform applications are installed once per cluster. The tenant `AppProject` and
+`ApplicationSet` are currently commented out, so tenant directories do not yet create
+Argo CD Applications. Do not create tenant Applications manually in the Argo CD UI.
 
 ## First use
 
-1. Replace `https://github.com/SamirPanday/rke2_platform_gitops` in the Argo CD manifests.
+1. Confirm `origin` points to the intended GitHub repository:
+
+   ```sh
+   git remote -v
+   ```
+
+   The Argo CD manifests currently point to
+   `https://github.com/SamirPanday/rke2_platform_gitops`. If you fork or move this
+   repository, update the manifests' `repoURL` values as well as your local Git remote;
+   changing one does not change the other.
+
 2. Review the platform chart versions and values under `apps/platform/`.
-3. Review the example tenant under `tenants/example/`.
+3. Review the tenant chart and example values under `charts/tenant/` and `tenants/`.
 4. Install the root Application:
 
    ```sh
+   kubectl config current-context
    kubectl apply -f clusters/rke2-prod/root-application.yaml
    ```
 
-5. Before onboarding a real tenant, test namespace ownership, NetworkPolicies, quotas,
-   service-account token behavior, and Grafana/Loki access with the example tenant.
+   Confirm the displayed context is the intended cluster before applying.
 
-Grafana organizations and users are intentionally not created by this initial scaffold.
-Add SSO or a controlled provisioning workflow before automating user lifecycle management.
+5. Tenant onboarding is not active yet. Before enabling it or onboarding a real tenant,
+   review the tenant AppProject permissions and test namespace ownership, NetworkPolicies,
+   quotas, and service-account token behavior.
+
+The tenant chart does not create Grafana organizations or users. Add SSO or a controlled
+provisioning workflow before automating user lifecycle management.
+
+## Local Git workflow
+
+The local folder name and the GitHub repository name are separate. VS Code labels a
+repository using its local folder/workspace name; changing `origin` does not rename that
+folder. Rename the local folder and reopen it in VS Code if you want the Source Control
+label to change.
+
+To publish changes:
+
+```sh
+git status --short --branch
+git add <files>
+git commit -m "Describe the change"
+git push origin main
+```
+
+In VS Code, **Staged Changes** are ready to commit but are not committed yet. Push
+publishes commits only; it does not include staged or unstaged edits. If status says
+`ahead N`, those are local commits that still need to be pushed. Check `git status`
+before retrying a commit so you do not create an unnecessary duplicate commit.
 
 ## How the directories fit together
 
@@ -41,12 +77,12 @@ This repository contains three different kinds of files:
 3. **Helm values**: input data supplied to those templates or to an upstream chart.
 
 ```text
-monitoring-argocd/
+repository-root/
 ├── apps/       Shared platform chart values
-├── charts/     Helm charts owned by this repository
-├── clusters/   Argo CD wiring for each Kubernetes cluster
-├── tenants/    One values file per tenant
-├── policies/   Policies outside the tenant chart
+├── charts/    Helm charts owned by this repository
+├── clusters/  Argo CD wiring for each Kubernetes cluster
+├── tenants/   One directory and values file per tenant
+├── policies/  Policies outside the tenant chart
 └── README.md
 ```
 
@@ -61,10 +97,12 @@ apps/platform/
     ├── kube-prometheus-stack/values.yaml
     ├── loki/values.yaml
     └── alloy/values.yaml
+
+apps/platform/object-storage/seaweedfs/values.yaml
 ```
 
-These are not the charts themselves. The platform `ApplicationSet` installs the
-upstream charts and passes these files as their values. For example, the Loki
+These are not the charts themselves. The platform `ApplicationSets` install the
+upstream charts and pass these files as their values. For example, the Loki
 Application uses the upstream Loki chart and
 `apps/platform/monitoring/loki/values.yaml`. Other platform purposes can be added
 under their own directories without mixing their configuration with monitoring.
@@ -153,16 +191,30 @@ namespaces:
   - samir-production
   - samir-staging
   - customer-workloads
+resources:
+  requests:
+    cpu: "1"
+    memory: 2Gi
+  limits:
+    cpu: "2"
+    memory: 4Gi
+serviceAccounts:
+  create: true
+  automountServiceAccountToken: false
+networkPolicy:
+  enabled: true
+  allowDns: true
 ```
 
-The chart then creates all three namespaces and applies the tenant's policies and
-quotas to each one. The namespace names do not need to follow a naming pattern,
-but each namespace should belong to only one tenant.
+When deployed, the chart creates all three namespaces and applies the tenant's
+quotas, limit ranges, service accounts, and network policies. Namespace names do not
+need to follow a naming pattern, but each namespace should belong to only one tenant.
 
-This does not create a Grafana organization. The current scaffold only creates
-Kubernetes resources. Grafana organization and user creation remains a separate
-manual operation until SSO, Grafana provisioning, an operator, or a controlled
-provisioning service is added.
+The chart uses `id`, `namespaces`, `resources`, `serviceAccounts`, and `networkPolicy`.
+`displayName` is currently informational and is not rendered into Kubernetes resources.
+NetworkPolicy defaults deny ingress and egress, with DNS egress allowed when
+`networkPolicy.allowDns` is true. The chart does not create Grafana organizations or
+users; configure those separately.
 
 ### `clusters/`
 
@@ -225,27 +277,35 @@ An `AppProject` limits what an Argo CD Application may:
 - deploy to;
 - create by resource kind.
 
-`monitoring-platform` protects the shared platform Applications. `monitoring-tenants`
-protects the generated tenant Applications. Separating them prevents a tenant
-Application from automatically gaining the same permissions as the platform.
+`monitoring-platform` protects the shared platform Applications. The
+`monitoring-tenants` project is currently commented out in
+`clusters/rke2-prod/tenant-project.yaml`; enable and review it before enabling tenant
+Applications. Keeping separate projects prevents a tenant Application from automatically
+gaining the same permissions as the platform.
 
 ### `ApplicationSet`
 
 An `ApplicationSet` generates Argo CD `Application` objects.
 
-The platform ApplicationSet has a fixed list:
+The active platform ApplicationSets have fixed lists:
 
 ```text
-kube-prometheus-stack
-loki
-alloy
+monitoring ApplicationSet:    kube-prometheus-stack, loki, alloy
+object-storage ApplicationSet: seaweedfs
 ```
 
-For each item it creates one Application, installs the upstream chart, and passes
-the matching file under `apps/platform/monitoring/` as values.
+Each item creates one Application, installs the pinned upstream chart, and passes its
+matching values file from `apps/platform/`.
 
-The tenant ApplicationSet scans `tenants/*`. If it finds `tenants/samir/`, it
-generates an Application named `tenant-samir`. That generated Application runs:
+The SeaweedFS ApplicationSet targets the `seaweedfs` namespace and uses the SeaweedFS
+Helm repository. The current `monitoring-platform` AppProject does not yet allow that
+repository or namespace in its `sourceRepos` and `destinations`; update those allowlists
+before expecting the SeaweedFS Application to sync.
+
+The tenant ApplicationSet in
+`clusters/rke2-prod/applicationsets/tenant-applicationset.yaml` is currently commented
+out. Once enabled, it will scan `tenants/*`. For example, `tenants/samir/` would generate
+an Application named `tenant-samir`, which runs:
 
 ```text
 charts/tenant
@@ -259,39 +319,49 @@ tenants/samir/tenant.yaml
 
 as its values file.
 
-The generated tenant Application's `destination.namespace: argocd` is the
+When enabled, the generated tenant Application's `destination.namespace: argocd` is the
 namespace where the Application object is associated with Argo CD. It does not
 mean tenant resources are created in the `argocd` namespace. The tenant chart
 explicitly creates and targets the namespaces listed in `tenant.yaml`.
 
-## Complete tenant onboarding flow
+## Tenant onboarding flow
 
-For a tenant called Samir:
+Tenant onboarding is scaffolded but **disabled** until both the tenant AppProject and
+tenant ApplicationSet are enabled. The chart and sample values do not create anything
+while those Argo CD resources remain commented out.
+
+Before enabling tenant deployments:
+
+1. Review and enable `clusters/rke2-prod/tenant-project.yaml`.
+2. Review and enable `clusters/rke2-prod/applicationsets/tenant-applicationset.yaml`.
+3. Confirm the project's source repositories, destinations, and resource allowlists
+   cover the tenant chart's resources.
+4. Render and lint the tenant chart with the example values.
+
+After that, onboarding a tenant called Samir looks like this:
 
 ```text
-1. Create tenants/samir/tenant.yaml
-2. List Samir's Kubernetes namespaces in that file
-3. Open and merge a Git pull request
-4. Argo CD notices the Git change
-5. Tenant ApplicationSet generates tenant-samir
-6. Argo CD runs the tenant Helm chart
-7. Helm renders Namespace, ResourceQuota, LimitRange,
-   ServiceAccount, and NetworkPolicy objects
-8. Argo CD applies those objects to the cluster
-9. Create/configure Samir's Grafana organization separately
-10. Add Samir's users or SSO group separately
+1. Copy tenants/_template/tenant.yaml to tenants/samir/tenant.yaml.
+2. Set a unique tenant ID and list the tenant's Kubernetes namespaces.
+3. Review resource quotas, service-account settings, and NetworkPolicy settings.
+4. Run the local Helm render and lint checks.
+5. Commit and push the change to main.
+6. Tenant ApplicationSet generates tenant-samir.
+7. Argo CD renders and applies the tenant chart resources.
+8. Configure Grafana access separately; the chart does not create Grafana organizations
+   or users.
 ```
 
 So there are three distinct identities:
 
 ```text
-Git tenant directory  = desired Kubernetes tenant configuration
-Argo CD Application    = deployment automation for that configuration
-Grafana organization   = user-facing observability access boundary
+Git tenant directory = desired Kubernetes tenant configuration
+Argo CD Application   = deployment automation for that configuration
+Grafana organization  = user-facing observability access boundary
 ```
 
-The current chart creates the first two indirectly. It does not yet create the
-third.
+The chart defines Kubernetes resources for the first identity; the enabled ApplicationSet
+would deploy them. Grafana organization and user management remain separate.
 
 ## Useful local commands
 
@@ -351,7 +421,7 @@ its `repoURL`, `targetRevision`, and `path`.
 
 ```yaml
 source:
-  repoURL: https://github.com/example/monitoring-argocd.git
+  repoURL: https://github.com/SamirPanday/rke2_platform_gitops
   targetRevision: main
   path: clusters/rke2-prod
 ```
@@ -407,7 +477,7 @@ path and does not create resources by itself.
 
 ```yaml
 sourceRepos:
-  - https://github.com/example/monitoring-argocd.git
+  - https://github.com/SamirPanday/rke2_platform_gitops
   - https://grafana.github.io/helm-charts
 ```
 
@@ -470,7 +540,7 @@ sources:
     helm:
       valueFiles:
         - $values/apps/platform/monitoring/loki/values.yaml
-  - repoURL: https://github.com/example/monitoring-argocd.git
+  - repoURL: https://github.com/SamirPanday/rke2_platform_gitops
     targetRevision: main
     ref: values
 ```
@@ -500,17 +570,17 @@ The same mechanism is used for Prometheus and Alloy.
 
 ## Chart defaults versus tenant values
 
-The tenant ApplicationSet uses the same two-source pattern:
+When enabled, the tenant ApplicationSet uses the same two-source pattern:
 
 ```yaml
 sources:
-  - repoURL: https://github.com/example/monitoring-argocd.git
+  - repoURL: https://github.com/SamirPanday/rke2_platform_gitops
     targetRevision: main
     path: charts/tenant
     helm:
       valueFiles:
         - $values/{{path}}/tenant.yaml
-  - repoURL: https://github.com/example/monitoring-argocd.git
+  - repoURL: https://github.com/SamirPanday/rke2_platform_gitops
     targetRevision: main
     ref: values
 ```
@@ -537,7 +607,7 @@ the defaults; when a key exists in both, the tenant-specific value wins.
 
 ## Why `_template` is excluded
 
-The tenant generator uses:
+When enabled, the tenant generator uses:
 
 ```yaml
 directories:
@@ -556,7 +626,8 @@ is clearer and safer.
 
 ## What triggers Helm
 
-There is no separate `helm install` trigger. When a generated Application has:
+There is no separate `helm install` trigger. When tenant onboarding is enabled and a
+generated Application has:
 
 ```yaml
 path: charts/tenant
@@ -574,12 +645,11 @@ applies the required changes. You do not need to run `helm install` yourself.
 
 ## What happens after a tenant push
 
-For a new `tenants/samir/tenant.yaml`:
+Once the tenant AppProject and ApplicationSet are enabled, a new
+`tenants/samir/tenant.yaml` follows this flow:
 
 ```text
 Git push to main
-  ↓
-Root Application sees the repository revision changed
   ↓
 Tenant ApplicationSet scans tenants/*
   ↓
@@ -593,8 +663,9 @@ Argo CD applies Namespace, ResourceQuota, LimitRange,
 ServiceAccount, and NetworkPolicy objects to Kubernetes
 ```
 
-The current tenant chart creates Kubernetes namespaces and policies. It does not
-create a Grafana organization or Grafana users; those remain a separate workflow.
+The current tenant chart creates Kubernetes namespaces, quotas, limit ranges, service
+accounts, and NetworkPolicies. It does not create Grafana organizations or users; those
+remain a separate workflow.
 
 ## Loki IPv4-only cluster note
 

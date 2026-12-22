@@ -5,9 +5,6 @@ namespaces:
   - example-prod
   - example-staging
 
-grafana:
-  organization: example
-
 resources:
   requests:
     cpu: "1"
