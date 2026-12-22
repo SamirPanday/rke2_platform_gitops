@@ -80,7 +80,9 @@ chunksCache:
 resultsCache:
   enabled: false
 gateway:
-  enabled: false
+  enabled: true
+  nginxConfig:
+    enableIPv6: false
 
 lokiCanary:
   enabled: false
