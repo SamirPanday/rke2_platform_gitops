@@ -12,18 +12,21 @@ spec:
           - name: kube-prometheus-stack
             namespace: monitoring
             path: apps/platform/monitoring/kube-prometheus-stack
+            valuesFile: values.yaml
             chartRepo: https://prometheus-community.github.io/helm-charts
             chart: kube-prometheus-stack
             chartVersion: 92.18.0
           - name: loki
             namespace: monitoring
             path: apps/platform/monitoring/loki
+            valuesFile: values.yaml
             chartRepo: https://grafana.github.io/helm-charts
             chart: loki
             chartVersion: 7.5.0
           - name: alloy
             namespace: monitoring
             path: apps/platform/monitoring/alloy
+            valuesFile: values.yaml
             chartRepo: https://grafana.github.io/helm-charts
             chart: alloy
             chartVersion: 1.15.0
@@ -38,7 +41,7 @@ spec:
           targetRevision: '{{chartVersion}}'
           helm:
             valueFiles:
-              - $values/{{path}}/values.yaml
+              - $values/{{path}}/{{valuesFile}}
         - repoURL: https://github.com/SamirPanday/rke2_platform_gitops
           targetRevision: main
           ref: values
