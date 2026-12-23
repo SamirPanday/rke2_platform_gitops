@@ -9,9 +9,17 @@ loki:
     runAsGroup: 2000
     runAsNonRoot: true
     fsGroup: 2000
+    seccompProfile:
+      type: RuntimeDefault
 
   containerSecurityContext:
     readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    seccompProfile:
+      type: RuntimeDefault
 
   auth_enabled: false
 
@@ -36,13 +44,6 @@ loki:
 
   schemaConfig:
     configs:
-      # - from: "2024-04-01"
-      #   store: tsdb
-      #   object_store: filesystem
-      #   schema: v13
-      #   index:
-      #     prefix: loki_index_
-      #     period: 24h
       - from: "2026-12-14"
         store: tsdb
         object_store: s3
@@ -82,8 +83,20 @@ chunksCache:
   enabled: false
 resultsCache:
   enabled: false
+
 gateway:
   enabled: true
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    seccompProfile:
+      type: RuntimeDefault
   nginxConfig:
     enableIPv6: false
 
