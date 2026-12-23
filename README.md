@@ -7,8 +7,10 @@ tenants. Monitoring and SeaweedFS object storage are currently configured platfo
 
 ```text
 clusters/rke2-prod/root-application.yaml
+  -> clusters/rke2-prod/appProjects/
   -> clusters/rke2-prod/applicationsets/monitoring-applicationset.yaml
   -> clusters/rke2-prod/applicationsets/object-storage-applicationset.yaml
+  -> clusters/rke2-prod/applications/loki-bucket-init.yaml
 ```
 
 Platform applications are installed once per cluster. The tenant `AppProject` and
@@ -268,7 +270,8 @@ Argo CD.
 
 ### `AppProject`
 
-`platform-project.yaml` and `tenant-project.yaml` are Argo CD permission policies.
+`clusters/rke2-prod/appProjects/platform-project.yaml` and
+`clusters/rke2-prod/appProjects/tenant-project.yaml` are Argo CD permission policies.
 They are not workloads and do not create namespaces.
 
 An `AppProject` limits what an Argo CD Application may:
@@ -279,9 +282,9 @@ An `AppProject` limits what an Argo CD Application may:
 
 `monitoring-platform` protects the shared platform Applications. The
 `monitoring-tenants` project is currently commented out in
-`clusters/rke2-prod/tenant-project.yaml`; enable and review it before enabling tenant
-Applications. Keeping separate projects prevents a tenant Application from automatically
-gaining the same permissions as the platform.
+`clusters/rke2-prod/appProjects/tenant-project.yaml`; enable and review it before enabling
+tenant Applications. Keeping separate projects prevents a tenant Application from
+automatically gaining the same permissions as the platform.
 
 ### `ApplicationSet`
 
@@ -297,10 +300,17 @@ object-storage ApplicationSet: seaweedfs
 Each item creates one Application, installs the pinned upstream chart, and passes its
 matching values file from `apps/platform/`.
 
-The SeaweedFS ApplicationSet targets the `seaweedfs` namespace and uses the SeaweedFS
-Helm repository. The current `monitoring-platform` AppProject does not yet allow that
-repository or namespace in its `sourceRepos` and `destinations`; update those allowlists
-before expecting the SeaweedFS Application to sync.
+The SeaweedFS ApplicationSet targets the `seaweedfs` namespace. Its Helm repository and
+destination namespace are allowlisted by the `monitoring-platform` AppProject.
+
+### Loki S3 bucket bootstrap
+
+`clusters/rke2-prod/applications/loki-bucket-init.yaml` points to the Job in
+`bootstrap/loki-bucket-init/`. The Job waits for SeaweedFS S3, then creates and verifies
+the configured Loki buckets. Create the `loki-s3` Secret in the `monitoring` namespace
+before the Job runs; keep credential values out of Git. The Job and Loki Application can
+sync independently, so Loki may report unhealthy briefly while bucket initialization
+finishes.
 
 The tenant ApplicationSet in
 `clusters/rke2-prod/applicationsets/tenant-applicationset.yaml` is currently commented
@@ -332,7 +342,7 @@ while those Argo CD resources remain commented out.
 
 Before enabling tenant deployments:
 
-1. Review and enable `clusters/rke2-prod/tenant-project.yaml`.
+1. Review and enable `clusters/rke2-prod/appProjects/tenant-project.yaml`.
 2. Review and enable `clusters/rke2-prod/applicationsets/tenant-applicationset.yaml`.
 3. Confirm the project's source repositories, destinations, and resource allowlists
    cover the tenant chart's resources.
