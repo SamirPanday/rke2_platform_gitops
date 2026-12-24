@@ -357,6 +357,45 @@ schema configuration, retention settings, and Secret references throughout. The 
 retention period is not a migration wait period: Loki's historical log data remains in
 object storage and can be read by the new topology.
 
+### Production and UAT availability baseline
+
+The one-replica settings in `values-distributed.yaml` are a minimal test profile, not
+the recommended starting point for the production or UAT clusters. Given 5 production
+workers and 3 UAT workers, and assuming enough CPU, memory, and storage capacity, use
+this initial availability baseline for the final Distributed profiles:
+
+| Loki component | Production | UAT |
+| --- | ---: | ---: |
+| Gateway | 3 | 2 |
+| Distributor | 3 | 2 |
+| Ingester | 3 | 3 |
+| Querier | 3 | 2 |
+| Query frontend | 2 | 2 |
+| Query scheduler | 2 | 2 |
+| Index gateway | 2 | 2 |
+| Compactor | 1 | 1 |
+| Ruler | Disabled until Loki rules are used | Disabled until Loki rules are used |
+
+Set `loki.commonConfig.replication_factor: 3` in both profiles to match the three
+ingesters. This provides a baseline for tolerating one ingester or worker failure, not a
+guarantee of uninterrupted service. UAT has no spare worker, so it may remain degraded
+until a failed worker recovers. Ensure replicas are spread across worker nodes. Keep
+`ingester.zoneAwareReplication.enabled: false` unless the cluster's workers are
+configured across actual failure zones and zone-aware placement has been verified.
+
+These counts are availability starting points, not workload capacity sizing. Log
+ingestion and query rates are not yet known, so monitor resource usage and tune
+replicas and resource requests after observing real workloads. The current
+`clusters/rke2-prod/applicationsets/monitoring-applicationset.yaml` configures the
+production cluster only; UAT needs its own cluster configuration selecting its UAT
+Distributed values profile.
+
+Loki replica counts do not make the storage backend highly available by themselves.
+The current SeaweedFS values set `global.seaweedfs.enableReplication: false` and
+`replicationPlacement: "000"`, and configure one filer replica. Review SeaweedFS and
+Longhorn failure handling and data durability before treating the complete logging
+stack as production-resilient.
+
 ### Prepare and verify the client endpoint
 
 Alloy currently pushes directly to `loki.monitoring.svc.cluster.local:3100`. That

@@ -1,0 +1,118 @@
+deploymentMode: "SingleBinary<->SimpleScalable"
+
+global:
+  dnsService: rke2-coredns-rke2-coredns
+
+loki:
+  podSecurityContext:
+    runAsUser: 2000
+    runAsGroup: 2000
+    runAsNonRoot: true
+    fsGroup: 2000
+    seccompProfile:
+      type: RuntimeDefault
+
+  containerSecurityContext:
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    seccompProfile:
+      type: RuntimeDefault
+
+  auth_enabled: false
+
+  commonConfig:
+    replication_factor: 1
+
+  storage:
+    type: s3
+    bucketNames:
+      chunks: loki-chunks
+      ruler: loki-ruler
+      admin: loki-admin
+    s3:
+      endpoint: http://seaweedfs-s3.seaweedfs.svc:8333
+      region: us-east-1
+      s3ForcePathStyle: true
+      insecure: true
+
+  schemaConfig:
+    configs:
+      - from: "2026-12-14"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+
+  limits_config:
+    retention_period: 45d
+
+  compactor:
+    working_directory: /var/loki/compactor
+    retention_enabled: true
+    delete_request_store: s3
+
+singleBinary:
+  replicas: 1
+  persistence:
+    enabled: true
+    storageClass: longhorn
+    accessModes:
+      - ReadWriteOnce
+    size: 10Gi
+  extraEnvFrom:
+    - secretRef:
+        name: loki-s3
+
+read:
+  replicas: 1
+  extraEnvFrom:
+    - secretRef:
+        name: loki-s3
+write:
+  replicas: 1
+  extraEnvFrom:
+    - secretRef:
+        name: loki-s3
+backend:
+  replicas: 1
+  extraEnvFrom:
+    - secretRef:
+        name: loki-s3
+
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+
+gateway:
+  enabled: true
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    seccompProfile:
+      type: RuntimeDefault
+  nginxConfig:
+    enableIPv6: false
+
+lokiCanary:
+  enabled: false
+
+monitoring:
+  selfMonitoring:
+    enabled: false
+    grafanaAgent:
+      installOperator: false
+
+test:
+  enabled: false

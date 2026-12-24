@@ -45,7 +45,7 @@ prometheus:
             - ReadWriteOnce
           resources:
             requests:
-              storage: 20Gi
+              storage: 10Gi
 
 alertmanager:
   enabled: true
