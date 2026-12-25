@@ -1,5 +1,7 @@
 grafana:
   enabled: true
+  deploymentStrategy:
+    type: Recreate
   securityContext:
     runAsNonRoot: true
     runAsUser: 472
