@@ -1,8 +1,8 @@
 grafana:
   enabled: true
-  deploymentStrategy:
-    type: Recreate
-    rollingUpdate: null
+  # deploymentStrategy:
+  #   type: Recreate
+  #   rollingUpdate: null
   securityContext:
     runAsNonRoot: true
     runAsUser: 472
