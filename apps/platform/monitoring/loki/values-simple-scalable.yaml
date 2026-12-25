@@ -66,11 +66,15 @@ read:
         name: loki-s3
 write:
   replicas: 1
+  persistence:
+    storageClass: longhorn
   extraEnvFrom:
     - secretRef:
         name: loki-s3
 backend:
   replicas: 1
+  persistence:
+    storageClass: longhorn
   extraEnvFrom:
     - secretRef:
         name: loki-s3

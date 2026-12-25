@@ -68,7 +68,7 @@ alloy:
       // Forward logs to Loki
       loki.write "default" {
         endpoint {
-          url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+          url = "http://loki-gateway.monitoring.svc/loki/api/v1/push"
         }
       }
 

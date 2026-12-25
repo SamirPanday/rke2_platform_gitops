@@ -77,6 +77,14 @@ ingester:
   replicas: 1
   zoneAwareReplication:
     enabled: false
+  persistence:
+    enabled: true
+    claims:
+      - name: data
+        accessModes:
+          - ReadWriteOnce
+        size: 10Gi
+        storageClass: longhorn
   extraEnvFrom:
     - secretRef:
         name: loki-s3

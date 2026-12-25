@@ -70,11 +70,15 @@ read:
         name: loki-s3
 write:
   replicas: 1
+  persistence:
+    storageClass: longhorn
   extraEnvFrom:
     - secretRef:
         name: loki-s3
 backend:
   replicas: 1
+  persistence:
+    storageClass: longhorn
   extraEnvFrom:
     - secretRef:
         name: loki-s3
@@ -86,6 +90,14 @@ ingester:
   replicas: 1
   zoneAwareReplication:
     enabled: false
+  persistence:
+    enabled: true
+    claims:
+      - name: data
+        accessModes:
+          - ReadWriteOnce
+        size: 10Gi
+        storageClass: longhorn
   extraEnvFrom:
     - secretRef:
         name: loki-s3
