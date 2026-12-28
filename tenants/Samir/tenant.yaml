@@ -1,0 +1,23 @@
+id: samir
+displayName: Samir Tenant
+
+namespaces:
+  - samir-ns1
+  - samir-ns2
+
+resources:
+  requests:
+    cpu: "1"
+    memory: 2Gi
+  limits:
+    cpu: "2"
+    memory: 4Gi
+
+serviceAccounts:
+  create: true
+  automountServiceAccountToken: false
+
+networkPolicy:
+  enabled: true
+  allowDns: true
+
