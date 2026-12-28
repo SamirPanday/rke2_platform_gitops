@@ -19,7 +19,7 @@ spec:
           - name: loki
             namespace: monitoring
             path: apps/platform/monitoring/loki
-            valuesFile: values-single-binary-to-simple-scalable.yaml
+            valuesFile: values-simple-scalable.yaml
             chartRepo: https://grafana.github.io/helm-charts
             chart: loki
             chartVersion: 7.5.0
