@@ -19,7 +19,7 @@ spec:
     metadata:
       name: '{{name}}'
     spec:
-      project: storage-platform
+      project: monitoring-platform
       sources:
         - repoURL: '{{chartRepo}}'
           chart: '{{chart}}'
