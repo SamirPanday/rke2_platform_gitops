@@ -10,9 +10,9 @@ spec:
   sourceRepos:
     - https://github.com/SamirPanday/rke2_platform_gitops
   destinations:
-    - namespace: samirns1
+    - namespace: samir-ns1
       server: https://kubernetes.default.svc
-    - namespace: samirns2
+    - namespace: samir-ns2
       server: https://kubernetes.default.svc
   clusterResourceWhitelist: []
   namespaceResourceWhitelist:
