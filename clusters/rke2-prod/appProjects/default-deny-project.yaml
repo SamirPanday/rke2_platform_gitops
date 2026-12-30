@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
-  name: default-deny-project
+  name: default
   namespace: argocd
   annotations:
   # We add this annotation so ArgoCD knows we are managing it via Git
