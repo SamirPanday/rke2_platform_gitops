@@ -4,8 +4,7 @@ metadata:
   name: default
   namespace: argocd
   annotations:
-  # We add this annotation so ArgoCD knows we are managing it via Git
-  # and doesn't try to revert it to the built-in defaults.
+  # We add this annotation so ArgoCD knows we are managing this project and not to prune it when we sync the root application.
     argocd.argoproj.io/sync-options: Prune=false
 spec:
   description: Default-Deny. Decommission the default project to prevent accidental deployments to the cluster.

@@ -1,7 +1,9 @@
 # Platform GitOps Repository
 
 This repository is the desired state for shared cluster platform services and their
-tenants. Monitoring and SeaweedFS object storage are currently configured platform services.
+tenants. Monitoring, SeaweedFS, and tenant namespace foundations are configured in Argo CD.
+Longhorn is installed manually in the current cluster; its Argo CD ApplicationSet remains
+disabled until its preflight and migration are reviewed.
 
 ## Repository model
 
@@ -10,12 +12,14 @@ clusters/rke2-prod/root-application.yaml
   -> clusters/rke2-prod/appProjects/
   -> clusters/rke2-prod/applicationsets/monitoring-applicationset.yaml
   -> clusters/rke2-prod/applicationsets/object-storage-applicationset.yaml
+  -> clusters/rke2-prod/applicationsets/tenant-applicationset.yaml
   -> clusters/rke2-prod/applications/loki-bucket-init.yaml
 ```
 
-Platform applications are installed once per cluster. The tenant `AppProject` and
-`ApplicationSet` are currently commented out, so tenant directories do not yet create
-Argo CD Applications. Do not create tenant Applications manually in the Argo CD UI.
+The tenant ApplicationSet creates platform-managed namespace foundations from `tenants/`.
+Tenant workload Applications are a separate onboarding step and must use that tenant's
+workload AppProject. Do not give tenant users access to the foundation project or edit
+rights to this infrastructure repository.
 
 ## First use
 
@@ -30,9 +34,22 @@ Argo CD Applications. Do not create tenant Applications manually in the Argo CD 
    repository, update the manifests' `repoURL` values as well as your local Git remote;
    changing one does not change the other.
 
-2. Review the platform chart versions and values under `apps/platform/`.
-3. Review the tenant chart and example values under `charts/tenant/` and `tenants/`.
-4. Install the root Application:
+2. Review chart versions and values under `apps/platform/`. Confirm each chart source
+   and destination is permitted by its AppProject.
+3. Confirm the cluster meets the prerequisites for each platform service. Complete the
+   [Longhorn preflight](#longhorn-preflight) before installing or migrating Longhorn.
+4. Ensure the `root-infra-project` AppProject already exists in the cluster. If this is a
+   first install, apply it once before creating the root Application:
+
+   ```sh
+   kubectl config current-context
+   kubectl apply -f clusters/rke2-prod/appProjects/root-infra-project.yaml
+   ```
+
+   Only apply to the intended cluster. Review and restrict this root project before using
+   it in production; it currently has broad resource and destination permissions.
+
+5. Install the root Application:
 
    ```sh
    kubectl config current-context
@@ -41,9 +58,9 @@ Argo CD Applications. Do not create tenant Applications manually in the Argo CD 
 
    Confirm the displayed context is the intended cluster before applying.
 
-5. Tenant onboarding is not active yet. Before enabling it or onboarding a real tenant,
-   review the tenant AppProject permissions and test namespace ownership, NetworkPolicies,
-   quotas, and service-account token behavior.
+6. Before onboarding a tenant, review its platform-controlled namespace values and
+   workload AppProject. Test namespace ownership, NetworkPolicies, quotas, storage
+   requests, and Argo CD access isolation.
 
 The tenant chart does not create Grafana organizations or users. Add SSO or a controlled
 provisioning workflow before automating user lifecycle management.
@@ -97,16 +114,17 @@ configuration currently lives under:
 apps/platform/
 └── monitoring/
     ├── kube-prometheus-stack/values.yaml
-    ├── loki/values.yaml
+    ├── loki/values-distributed.yaml
     └── alloy/values.yaml
 
 apps/platform/object-storage/seaweedfs/values.yaml
+apps/platform/block-storage/longhorn/values.yaml
 ```
 
 These are not the charts themselves. The platform `ApplicationSets` install the
 upstream charts and pass these files as their values. For example, the Loki
 Application uses the upstream Loki chart and
-`apps/platform/monitoring/loki/values.yaml`. Other platform purposes can be added
+`apps/platform/monitoring/loki/values-distributed.yaml`. Other platform purposes can be added
 under their own directories without mixing their configuration with monitoring.
 
 ### `charts/tenant/`
@@ -270,9 +288,8 @@ Argo CD.
 
 ### `AppProject`
 
-`clusters/rke2-prod/appProjects/platform-project.yaml` and
-`clusters/rke2-prod/appProjects/tenant-project.yaml` are Argo CD permission policies.
-They are not workloads and do not create namespaces.
+The files under `clusters/rke2-prod/appProjects/` are Argo CD permission policies. They
+are not workloads and do not create namespaces.
 
 An `AppProject` limits what an Argo CD Application may:
 
@@ -280,28 +297,78 @@ An `AppProject` limits what an Argo CD Application may:
 - deploy to;
 - create by resource kind.
 
-`monitoring-platform` protects the shared platform Applications. The
-`monitoring-tenants` project is currently commented out in
-`clusters/rke2-prod/appProjects/tenant-project.yaml`; enable and review it before enabling
-tenant Applications. Keeping separate projects prevents a tenant Application from
-automatically gaining the same permissions as the platform.
+The projects separate the root configuration, shared platform services, tenant
+foundations, and tenant workloads:
+
+- `root-infra-project` is used only by the root Application. It should be tightened to
+  the `argocd` namespace and the Argo CD resource kinds it manages.
+- `default` is configured as a deny-by-default project. Do not assign workloads to it.
+- `monitoring-platform` is for monitoring applications.
+- `storage-platform` is for SeaweedFS and Longhorn.
+- `monitoring-tenants` is for platform-managed tenant namespace foundations. It can
+  create namespaces, quotas, LimitRanges, service accounts, and NetworkPolicies; do not
+  grant tenant users access to it.
+- `tenant-<name>` is for that tenant's workloads, restricted to its namespaces and
+  allowed namespaced resource kinds.
+
+AppProject source allowlists apply to Applications assigned to that project. The
+infrastructure repository belongs in the root and foundation projects. A tenant workload
+project should allow the tenant's application repository, not the infrastructure repo,
+unless that workload Application intentionally uses a second source from the
+infrastructure repo (for example, shared Helm values).
 
 ### `ApplicationSet`
 
 An `ApplicationSet` generates Argo CD `Application` objects.
 
-The active platform ApplicationSets have fixed lists:
+The configured ApplicationSets currently include:
 
 ```text
 monitoring ApplicationSet:    kube-prometheus-stack, loki, alloy
 object-storage ApplicationSet: seaweedfs
+tenant ApplicationSet:         tenant namespace foundations from tenants/*
+block-storage ApplicationSet:  Longhorn (currently commented out)
 ```
 
 Each item creates one Application, installs the pinned upstream chart, and passes its
 matching values file from `apps/platform/`.
 
-The SeaweedFS ApplicationSet targets the `seaweedfs` namespace. Its Helm repository and
-destination namespace are allowlisted by the `monitoring-platform` AppProject.
+The SeaweedFS ApplicationSet targets `seaweedfs` under `storage-platform`. Monitoring
+Applications use `monitoring-platform`. The tenant ApplicationSet creates namespaces
+and baseline resources under `monitoring-tenants`; it does not deploy tenant workloads.
+
+### Longhorn preflight
+
+The cluster currently has Longhorn installed manually with chart version `1.13.0`.
+The Argo CD block-storage ApplicationSet is disabled while migration is reviewed. Do not
+enable a second manager or sync a different chart version without inspecting the diff.
+
+Before installing or migrating Longhorn:
+
+1. Verify the Kubernetes version is supported by the exact Longhorn release. Longhorn
+   [1.13 installation requirements](https://longhorn.io/docs/1.13.0/deploy/install/)
+   list Kubernetes `1.34` or later.
+2. Confirm all intended storage nodes are `Ready`, have suitable disks and free capacity,
+   and use a supported filesystem (such as ext4 or XFS) for Longhorn data.
+3. On every node eligible to host a Longhorn replica, verify the V1 data-engine
+   prerequisites: `open-iscsi` is installed, `iscsid` is running, and `iscsiadm` works.
+   Also verify Longhorn's required host utilities and mount propagation.
+4. Install an NFSv4 client on every node if you need RWX volumes. Longhorn's backup
+   configuration has its own requirements; verify them for the selected backup target.
+5. Run the `longhornctl check preflight` check using a CLI compatible with the Longhorn
+   release. Use the V2-specific preflight only if intentionally enabling the V2 engine.
+6. Choose volume replica defaults based on **eligible storage nodes**: two replicas when
+   fewer than three nodes are available, and three when there are at least three. The
+   values in `apps/platform/block-storage/longhorn/values.yaml` currently select two.
+   Replica count is not a backup; configure and test backups to independent storage.
+7. Before Argo CD takes over the existing Helm installation, compare the installed
+   release's chart version and values with the proposed Application. Keep the same
+   release name, use the official chart repository `https://charts.longhorn.io`, review
+   the rendered diff, and do not run `helm uninstall` as a handoff step. Argo CD renders
+   Helm charts and manages the resulting resources; it does not perform a Helm upgrade.
+
+The Longhorn UI is not authenticated by default. Do not expose it externally without an
+authenticated access path.
 
 ### Loki S3 bucket bootstrap
 
@@ -523,9 +590,8 @@ For details and migration caveats, see Grafana's
 [Simple Scalable to Distributed migration guide](https://grafana.com/docs/loki/latest/setup/migrate/ssd-to-distributed/).
 
 The tenant ApplicationSet in
-`clusters/rke2-prod/applicationsets/tenant-applicationset.yaml` is currently commented
-out. Once enabled, it will scan `tenants/*`. For example, `tenants/samir/` would generate
-an Application named `tenant-samir`, which runs:
+`clusters/rke2-prod/applicationsets/tenant-applicationset.yaml` scans `tenants/*`.
+For example, `tenants/samir/` generates an Application named `tenant-samir`, which runs:
 
 ```text
 charts/tenant
@@ -539,49 +605,52 @@ tenants/samir/tenant.yaml
 
 as its values file.
 
-When enabled, the generated tenant Application's `destination.namespace: argocd` is the
+The generated tenant Application's `destination.namespace: argocd` is the
 namespace where the Application object is associated with Argo CD. It does not
 mean tenant resources are created in the `argocd` namespace. The tenant chart
 explicitly creates and targets the namespaces listed in `tenant.yaml`.
 
 ## Tenant onboarding flow
 
-Tenant onboarding is scaffolded but **disabled** until both the tenant AppProject and
-tenant ApplicationSet are enabled. The chart and sample values do not create anything
-while those Argo CD resources remain commented out.
+The tenant ApplicationSet and foundation project are configured in
+`clusters/rke2-prod/applicationsets/tenant-applicationset.yaml` and
+`clusters/rke2-prod/appProjects/tenant-project.yaml`. The ApplicationSet automatically
+creates a foundation Application for each tenant directory. Keep tenant values and
+foundation-project access platform-controlled: these values choose namespaces and
+baseline policy settings.
 
-Before enabling tenant deployments:
-
-1. Review and enable `clusters/rke2-prod/appProjects/tenant-project.yaml`.
-2. Review and enable `clusters/rke2-prod/applicationsets/tenant-applicationset.yaml`.
-3. Confirm the project's source repositories, destinations, and resource allowlists
-   cover the tenant chart's resources.
-4. Render and lint the tenant chart with the example values.
-
-After that, onboarding a tenant called Samir looks like this:
+Before onboarding a tenant:
 
 ```text
-1. Copy tenants/_template/tenant.yaml to tenants/samir/tenant.yaml.
-2. Set a unique tenant ID and list the tenant's Kubernetes namespaces.
-3. Review resource quotas, service-account settings, and NetworkPolicy settings.
-4. Run the local Helm render and lint checks.
-5. Commit and push the change to main.
-6. Tenant ApplicationSet generates tenant-samir.
-7. Argo CD renders and applies the tenant chart resources.
-8. Configure Grafana access separately; the chart does not create Grafana organizations
-   or users.
+1. Copy tenants/_template/tenant.yaml to tenants/<tenant>/tenant.yaml.
+2. Set a unique tenant ID, namespace names, resource quotas, service-account settings,
+   and NetworkPolicy settings. Review these as platform configuration.
+3. Render and lint the chart using that tenant's values file.
+4. Commit and push the platform-owned tenant configuration.
+5. The tenant ApplicationSet creates the foundation Application and Argo CD applies
+   namespaces and baseline resources.
+6. Create a separate tenant workload AppProject with only that tenant's destinations
+   and workload resource allowlist.
+7. Obtain the tenant's application repository and configure a platform-owned
+   Application/ApplicationSet to deploy from it under that workload project.
+8. Configure Argo CD login and RBAC separately. Do not grant tenant users access to
+   `monitoring-tenants`, `storage-platform`, `monitoring-platform`, or the root project.
 ```
 
 So there are three distinct identities:
 
 ```text
 Git tenant directory = desired Kubernetes tenant configuration
-Argo CD Application   = deployment automation for that configuration
+Foundation Application = deployment automation for platform-owned namespace policy
+Workload Application = deployment automation for tenant-owned app manifests
 Grafana organization  = user-facing observability access boundary
 ```
 
-The chart defines Kubernetes resources for the first identity; the enabled ApplicationSet
-would deploy them. Grafana organization and user management remain separate.
+The tenant chart and foundation ApplicationSet handle namespace foundations, not tenant
+application builds. Tenants provide a container image and Kubernetes manifests, Helm
+chart, or Kustomize configuration in their app repository. Their CI builds/publishes the
+image; Argo CD deploys the configured manifests. Grafana organization and user management
+remain separate.
 
 ## Useful local commands
 
@@ -759,7 +828,7 @@ sources:
     targetRevision: 7.5.0
     helm:
       valueFiles:
-        - $values/apps/platform/monitoring/loki/values.yaml
+        - $values/apps/platform/monitoring/loki/values-distributed.yaml
   - repoURL: https://github.com/SamirPanday/rke2_platform_gitops
     targetRevision: main
     ref: values
@@ -769,20 +838,20 @@ The second source is not another chart. It is the Git repository containing the
 values file. `ref: values` names that source `values`, so:
 
 ```text
-$values/apps/platform/monitoring/loki/values.yaml
+$values/apps/platform/monitoring/loki/values-distributed.yaml
 ```
 
 means:
 
 ```text
-From the source named "values", read apps/platform/monitoring/loki/values.yaml.
+From the source named "values", read apps/platform/monitoring/loki/values-distributed.yaml.
 ```
 
 The complete platform flow is:
 
 ```text
 upstream Loki chart
-  + apps/platform/monitoring/loki/values.yaml
+  + apps/platform/monitoring/loki/values-distributed.yaml
   → rendered Loki Kubernetes resources
 ```
 
@@ -790,7 +859,7 @@ The same mechanism is used for Prometheus and Alloy.
 
 ## Chart defaults versus tenant values
 
-When enabled, the tenant ApplicationSet uses the same two-source pattern:
+The tenant ApplicationSet uses the same two-source pattern:
 
 ```yaml
 sources:
@@ -827,7 +896,7 @@ the defaults; when a key exists in both, the tenant-specific value wins.
 
 ## Why `_template` is excluded
 
-When enabled, the tenant generator uses:
+The tenant generator uses:
 
 ```yaml
 directories:
@@ -846,8 +915,7 @@ is clearer and safer.
 
 ## What triggers Helm
 
-There is no separate `helm install` trigger. When tenant onboarding is enabled and a
-generated Application has:
+There is no separate `helm install` trigger. The generated foundation Application has:
 
 ```yaml
 path: charts/tenant
@@ -865,8 +933,8 @@ applies the required changes. You do not need to run `helm install` yourself.
 
 ## What happens after a tenant push
 
-Once the tenant AppProject and ApplicationSet are enabled, a new
-`tenants/samir/tenant.yaml` follows this flow:
+When a tenant values file is added, for example `tenants/samir/tenant.yaml`, the
+foundation deployment follows this flow:
 
 ```text
 Git push to main
@@ -898,7 +966,7 @@ socket() [::]:8080 failed (97: Address family not supported by protocol)
 
 `[::]:8080` is the IPv6 wildcard listener. If IPv6 is disabled on the nodes,
 disable the gateway's IPv6 listener in
-`apps/platform/monitoring/loki/values.yaml`:
+`apps/platform/monitoring/loki/values-distributed.yaml`:
 
 ```yaml
 gateway:
@@ -913,6 +981,6 @@ changing Loki values:
 ```sh
 helm template loki \
   https://github.com/grafana/helm-charts/releases/download/helm-loki-7.5.0/loki-7.5.0.tgz \
-  --values apps/platform/monitoring/loki/values.yaml \
+  --values apps/platform/monitoring/loki/values-distributed.yaml \
   --namespace monitoring
 ```

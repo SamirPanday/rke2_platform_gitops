@@ -9,7 +9,7 @@ spec:
   description: Shared monitoring platform components
   sourceRepos:
     - https://github.com/SamirPanday/rke2_platform_gitops
-    - https://longhorn.github.io/longhorn/helm
+    - https://charts.longhorn.io
     - https://seaweedfs.github.io/seaweedfs/helm
   destinations:
     - namespace: kube-system

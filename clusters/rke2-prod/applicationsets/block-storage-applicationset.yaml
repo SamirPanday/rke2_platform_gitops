@@ -12,7 +12,7 @@
 #           - name: longhorn
 #             namespace: longhorn-system
 #             path: apps/platform/block-storage/longhorn
-#             chartRepo: https://longhorn.github.io/longhorn/helm
+#             chartRepo: https://charts.longhorn.io
 #             chart: longhorn
 #             chartVersion: "1.13.1"
 #   template:

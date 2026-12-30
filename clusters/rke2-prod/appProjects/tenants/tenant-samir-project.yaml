@@ -8,7 +8,7 @@ metadata:
 spec:
   description: Applications deployed by Samir's team
   sourceRepos:
-    - https://github.com/SamirPanday/rke2_platform_gitops
+    - your-git-repo-url
   destinations:
     - namespace: samir-ns1
       server: https://kubernetes.default.svc
