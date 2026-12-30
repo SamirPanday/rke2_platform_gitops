@@ -38,3 +38,20 @@ spec:
       kind: Job
     - group: networking.k8s.io
       kind: Ingress
+  roles:
+    - name: reader
+      description: View Samir's applications and logs
+      policies:
+        - p, proj:tenant-samir:reader, applications, get, tenant-samir/*, allow
+        - p, proj:tenant-samir:reader, logs, get, tenant-samir/*, allow
+      groups:
+        - samir-readers
+
+    - name: maintainer
+      description: View and sync Samir's applications
+      policies:
+        - p, proj:tenant-samir:maintainer, applications, get, tenant-samir/*, allow
+        - p, proj:tenant-samir:maintainer, applications, sync, tenant-samir/*, allow
+        - p, proj:tenant-samir:maintainer, logs, get, tenant-samir/*, allow
+      groups:
+        - samir-maintainers
