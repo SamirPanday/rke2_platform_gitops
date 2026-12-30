@@ -1,12 +1,12 @@
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
-  name: tenant-john
+  name: tenant-samir
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
-  description: Applications deployed by John's team
+  description: Applications deployed by Samir's team
   sourceRepos:
     - https://github.com/SamirPanday/rke2_platform_gitops
   destinations:
