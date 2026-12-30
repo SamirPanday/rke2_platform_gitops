@@ -1,0 +1,42 @@
+# apiVersion: argoproj.io/v1alpha1
+# kind: ApplicationSet
+# metadata:
+#   name: block-storage
+#   namespace: argocd
+#   annotations:
+#     argocd.argoproj.io/sync-wave: "0"
+# spec:
+#   generators:
+#     - list:
+#         elements:
+#           - name: longhorn
+#             namespace: longhorn-system
+#             path: apps/platform/block-storage/longhorn
+#             chartRepo: https://longhorn.github.io/longhorn/helm
+#             chart: longhorn
+#             chartVersion: "1.13.1"
+#   template:
+#     metadata:
+#       name: '{{name}}'
+#     spec:
+#       project: storage-platform
+#       sources:
+#         - repoURL: '{{chartRepo}}'
+#           chart: '{{chart}}'
+#           targetRevision: '{{chartVersion}}'
+#           helm:
+#             valueFiles:
+#               - $values/{{path}}/values.yaml
+#         - repoURL: https://github.com/SamirPanday/rke2_platform_gitops
+#           targetRevision: main
+#           ref: values
+#       destination:
+#         server: https://kubernetes.default.svc
+#         namespace: '{{namespace}}'
+#       syncPolicy:
+#         automated:
+#           prune: true
+#           selfHeal: true
+#         syncOptions:
+#           - CreateNamespace=true
+#           - ServerSideApply=true

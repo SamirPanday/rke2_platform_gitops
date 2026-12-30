@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: storage-platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Shared monitoring platform components
+  sourceRepos:
+    - https://github.com/SamirPanday/rke2_platform_gitops
+    - https://longhorn.github.io/longhorn/helm
+    - https://seaweedfs.github.io/seaweedfs/helm
+  destinations:
+    - namespace: kube-system
+      server: https://kubernetes.default.svc
+    - namespace: seaweedfs
+      server: https://kubernetes.default.svc
+    - namespace: longhorn-system
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

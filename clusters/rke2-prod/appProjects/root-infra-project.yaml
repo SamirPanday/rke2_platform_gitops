@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: root-infra-project
+  namespace: argocd
+spec:
+  description: Root infrastructure applications project for ArgoCD.
+
+  sourceRepos:
+    - 'https://github.com/SamirPanday/rke2_platform_gitops'
+
+  destinations:
+    - namespace: '*'
+      server: '*'
+
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'
+
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'

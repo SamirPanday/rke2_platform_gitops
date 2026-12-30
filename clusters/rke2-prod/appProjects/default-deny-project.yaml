@@ -1,0 +1,15 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default-deny-project
+  namespace: argocd
+  annotations:
+  # We add this annotation so ArgoCD knows we are managing it via Git
+  # and doesn't try to revert it to the built-in defaults.
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  description: Default-Deny. Decommission the default project to prevent accidental deployments to the cluster.
+  sourceRepos: []
+  destinations: []
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist: []

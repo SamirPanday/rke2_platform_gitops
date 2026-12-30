@@ -1,0 +1,6 @@
+defaultSettings:
+  # This cluster has two Longhorn storage nodes; use 3 when it has 3+ eligible nodes.
+  defaultReplicaCount: 2
+
+persistence:
+  defaultClassReplicaCount: 2
