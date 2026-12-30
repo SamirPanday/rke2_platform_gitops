@@ -697,6 +697,18 @@ ApplicationSet controller → generated Application objects
 argocd-server → UI/API
 ```
 
+### Argo CD account and RBAC ConfigMaps
+
+`clusters/rke2-prod/applications/argocd-config-maps.yaml` points to the raw ConfigMaps
+in `config-maps/`, and `argocd-config` restricts that Application to ConfigMaps in the
+`argocd` namespace. The child Application intentionally has no automated sync policy:
+the live ConfigMaps are currently managed by the Argo CD Helm release.
+
+Do not manually sync `argocd-config-maps` until the Helm release has been safely changed
+to stop managing `argocd-cm` and `argocd-rbac-cm`. Otherwise Helm and Argo CD may both
+manage the same objects, and a later Helm upgrade could overwrite or remove them. Keep
+the account password out of `config-maps/`; set it separately through Argo CD.
+
 The root Application is not discovered automatically. Bootstrap it once:
 
 ```sh
