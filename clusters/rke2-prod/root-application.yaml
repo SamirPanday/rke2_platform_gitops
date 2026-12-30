@@ -6,7 +6,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: root-infrastructure-project
+  project: root-infra-project
   source:
     repoURL: https://github.com/SamirPanday/rke2_platform_gitops
     targetRevision: main
