@@ -8,7 +8,7 @@ metadata:
 spec:
   description: Applications deployed by Samir's team
   sourceRepos:
-    - your-git-repo-url
+    - https://github.com/sajit21/helm-portfolio.git
   destinations:
     - namespace: samir-ns1
       server: https://kubernetes.default.svc
