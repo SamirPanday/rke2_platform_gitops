@@ -40,6 +40,8 @@ spec:
       kind: Job
     - group: networking.k8s.io
       kind: Ingress
+    - group: policy
+      kind: PodDisruptionBudget
   roles:
     - name: reader
       description: View Samir's applications and logs
